@@ -401,8 +401,8 @@ static void state_warning_update(void)
         g_warn_timer = 0;
         if (!g_cine_seen) {
             g_cine_timer = 0;
-            g_cine_pan = -180.0f;
-            g_cine_pup_x = 120.0f;
+            g_cine_pan = -368.0f;
+            g_cine_pup_x = 1265.0f;
             g_cine_err = 0;
             g_game.state = STATE_CUTSCENE;
         } else {
@@ -463,18 +463,18 @@ static void state_cutscene_update(void)
 
     int moving = 0;
     if (pad_held(PAD_LEFT) || pad_stick_lx() < -0.35f) {
-        if (g_cine_pan < 0.0f) { g_cine_pan += 3.0f; moving = 1; }
+        if (g_cine_pan < 0.0f) { g_cine_pan += 2.5f; moving = 1; }
         if (g_cine_pan > 0.0f) g_cine_pan = 0.0f;
     }
     if (pad_held(PAD_RIGHT) || pad_stick_lx() > 0.35f) {
-        if (g_cine_pan > -360.0f) { g_cine_pan -= 3.0f; moving = 1; }
-        if (g_cine_pan < -360.0f) g_cine_pan = -360.0f;
+        if (g_cine_pan > -818.0f) { g_cine_pan -= 2.5f; moving = 1; }
+        if (g_cine_pan < -818.0f) g_cine_pan = -818.0f;
     }
     audio_ch_volume(3, moving ? 50 : 0);
 
-    float target_pup = -g_cine_pan + 120.0f;
-    if (g_cine_pup_x < target_pup) g_cine_pup_x += 2.5f;
-    else if (g_cine_pup_x > target_pup) g_cine_pup_x -= 2.5f;
+    float target_pup = -g_cine_pan + 170.0f;
+    if (g_cine_pup_x < target_pup) g_cine_pup_x += 1.8f;
+    else if (g_cine_pup_x > target_pup) g_cine_pup_x -= 1.8f;
 
     if (g_cine_timer == 1800) audio_ch_play(4, 49, 0, 100); /* Robot @ 30s */
     if (g_cine_timer == 1920) audio_ch_play(4, 51, 0, 100); /* staticend2 @ 32s */
@@ -507,22 +507,24 @@ static void state_cutscene_render(void)
                       : (variant == 2) ? "host:assets_ps2/gfx/dream_chi2.gs2"
                       :                  "host:assets_ps2/gfx/dream_chi0.gs2";
 
+    /* Frame 13: 2500x768 -> 1458x448 */
     ps2_texture_load(1071, "host:assets_ps2/gfx/dream_bg.gs2", TEX_PSM_PAL8);
-    gs_draw_sprite(1071, g_cine_pan, 0.0f, 1000.0f, 448.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+    gs_draw_sprite(1071, g_cine_pan, 0.0f, 1458.0f, 448.0f, 0, 0, 1, 1, 255, 255, 255, 255);
 
+    /* Active (Bonnie, 1024x768 -> 597x448 en extremo izq.) y Active 2 (Chica, extremo der.) */
     ps2_texture_load(1072, bpath, TEX_PSM_PAL8);
-    gs_draw_sprite(1072, g_cine_pan + 70.0f, 70.0f, 260.0f, 340.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+    gs_draw_sprite(1072, g_cine_pan, 0.0f, 597.0f, 448.0f, 0, 0, 1, 1, 255, 255, 255, 255);
 
     ps2_texture_load(1073, cpath, TEX_PSM_PAL8);
-    gs_draw_sprite(1073, g_cine_pan + 660.0f, 70.0f, 260.0f, 340.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+    gs_draw_sprite(1073, g_cine_pan + 861.0f, 0.0f, 597.0f, 448.0f, 0, 0, 1, 1, 255, 255, 255, 255);
 
     if (g_saved_night == 4 && g_cine_pan >= -20.0f) {
         ps2_texture_load(1074, "host:assets_ps2/gfx/dream_gf.gs2", TEX_PSM_PAL8);
-        gs_draw_sprite(1074, g_cine_pan + 20.0f, 110.0f, 220.0f, 280.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+        gs_draw_sprite(1074, g_cine_pan + 671.0f, 0.0f, 422.0f, 448.0f, 0, 0, 1, 1, 255, 255, 255, 255);
     }
     if (g_saved_night >= 5) {
         ps2_texture_load(1075, "host:assets_ps2/gfx/dream_pup.gs2", TEX_PSM_PAL8);
-        gs_draw_sprite(1075, g_cine_pan + g_cine_pup_x, 45.0f, 230.0f, 350.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+        gs_draw_sprite(1075, g_cine_pan + g_cine_pup_x, 20.0f, 298.0f, 419.0f, 0, 0, 1, 1, 255, 255, 255, 255);
     }
 
     ps2_texture_load(1076, "host:assets_ps2/gfx/dream_mask.gs2", TEX_PSM_PAL8);
@@ -536,11 +538,12 @@ static void state_cutscene_render(void)
     ps2_texture_load(st_id, ASSET_PATH(st_id), ASSET_PSM(st_id));
     gs_draw_sprite(st_id, 0, 0, 640, 448, 0, 0, 1, 1, 255, 255, 255, (unsigned char)g_cine_st_alpha);
 
+    /* frame_13 grupos 16-19: blackout empieza opaco (255) y aclara 1 cada 110ms (~6.6f), corte negro a los 32s (1920f) */
     if (g_cine_timer >= 1920) {
         gs_draw_rect(0, 0, 640, 448, 0, 0, 0, 255);
-    } else if (g_cine_timer < 120) {
-        int a = ((120 - g_cine_timer) * 255) / 120;
-        gs_draw_rect(0, 0, 640, 448, 0, 0, 0, (unsigned char)a);
+    } else {
+        int ba = 255 - (g_cine_timer * 10) / 66;
+        if (ba > 0) gs_draw_rect(0, 0, 640, 448, 0, 0, 0, (unsigned char)ba);
     }
     gs_print_scaled(24, 422, 0.42f, "[IZQ/DER] MIRAR   [START] SALTAR");
 }
@@ -784,7 +787,7 @@ static void dev_menu_update(void)
             case 36: game_dev_trigger_jumpscare(ANIM_GOLDEN_FREDDY); break;
             case 37:
                 audio_stop_sfx(-1);
-                g_cine_timer = 0; g_cine_pan = -180.0f; g_cine_pup_x = 120.0f; g_cine_err = 0;
+                g_cine_timer = 0; g_cine_pan = -368.0f; g_cine_pup_x = 1265.0f; g_cine_err = 0;
                 g_game.state = STATE_CUTSCENE;
                 break;
             default:
