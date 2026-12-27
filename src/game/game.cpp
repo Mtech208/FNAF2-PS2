@@ -15,6 +15,7 @@ game_t g_game;
 int g_custom_ai[NUM_ANIMATRONICS] = { 5, 5, 5, 5, 5, 5, 5, 5, 5, 0, 0 };
 int g_saved_night = 1;
 int g_stars_mask = 0;
+int g_cine_seen = 0;
 
 void game_load_progress(void)
 {
@@ -29,14 +30,20 @@ void game_load_progress(void)
     if (!f) {
         g_saved_night = 1;
         g_stars_mask = 0;
+        g_cine_seen = 0;
         return;
     }
-    int val = 1, stars = 0;
+    int val = 1, stars = 0, cine = -1;
     if (fread(&val, sizeof(int), 1, f) == 1 && val >= 1 && val <= 6) {
         g_saved_night = val;
     }
     if (fread(&stars, sizeof(int), 1, f) == 1) {
         g_stars_mask = stars & 0x7;
+    }
+    if (fread(&cine, sizeof(int), 1, f) == 1) {
+        g_cine_seen = (cine != 0) ? 1 : 0;
+    } else {
+        g_cine_seen = (g_saved_night > 1 || g_stars_mask > 0) ? 1 : 0;
     }
     fclose(f);
 }
@@ -54,10 +61,17 @@ static void write_save_file(void)
         if (f) {
             fwrite(&g_saved_night, sizeof(int), 1, f);
             fwrite(&g_stars_mask, sizeof(int), 1, f);
+            fwrite(&g_cine_seen, sizeof(int), 1, f);
             fclose(f);
             break;
         }
     }
+}
+
+void game_save_cine(void)
+{
+    g_cine_seen = 1;
+    write_save_file();
 }
 
 void game_new_game_reset(void)

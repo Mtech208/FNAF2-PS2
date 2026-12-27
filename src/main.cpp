@@ -135,6 +135,8 @@ static void menu_render(void)
                        0.0f, 0.0f, 1.0f, 1.0f,
                        ca, ca, ca, 255);
     }
+
+    gs_print_scaled(405, 422, 0.45f, "Porteado por Mtech08");
 }
 
 /* ========================================================================
@@ -375,6 +377,165 @@ static int conf_rand(int n)
     return (int)((g_conf_rng >> 16) % (unsigned)n);
 }
 
+static int g_warn_timer = 0;
+static int g_cine_timer = 0;
+static float g_cine_pan = -180.0f;
+static float g_cine_pup_x = 120.0f;
+static int g_cine_err = 0;
+
+static void enter_main_menu(void)
+{
+    g_game.state = STATE_MENU;
+    g_menu_selection = 0;
+    audio_stop_sfx(-1);
+    audio_play_sfx(ASSET_ID_SFX_MENU_MUSIC, 1, 80);
+}
+
+static void state_warning_update(void)
+{
+    if (g_warn_timer == 0) {
+        ps2_texture_load(1070, "host:assets_ps2/gfx/warn.gs2", TEX_PSM_PAL8);
+    }
+    g_warn_timer++;
+    if (g_warn_timer >= 150 || pad_pressed(PAD_CROSS) || pad_pressed(PAD_START)) {
+        g_warn_timer = 0;
+        if (!g_cine_seen) {
+            g_cine_timer = 0;
+            g_cine_pan = -180.0f;
+            g_cine_pup_x = 120.0f;
+            g_cine_err = 0;
+            g_game.state = STATE_CUTSCENE;
+        } else {
+            enter_main_menu();
+        }
+    }
+}
+
+static void state_warning_render(void)
+{
+    gs_draw_rect(0, 0, 640, 448, 0, 0, 0, 255);
+    ps2_texture_load(1070, "host:assets_ps2/gfx/warn.gs2", TEX_PSM_PAL8);
+    int a = 255;
+    if (g_warn_timer < 20) a = (g_warn_timer * 255) / 20;
+    else if (g_warn_timer > 130) a = ((150 - g_warn_timer) * 255) / 20;
+    if (a < 0) a = 0;
+    if (a > 255) a = 255;
+    gs_draw_sprite(1070, 64.0f, 160.0f, 512.0f, 128.0f,
+                   0.0f, 0.0f, 1.0f, 1.0f,
+                   255, 255, 255, (unsigned char)a);
+}
+
+static void state_cutscene_update(void)
+{
+    if (g_cine_timer == 0) {
+        audio_stop_sfx(-1);
+        audio_ch_play(1, 857, 1, 100); /* Scary_Space_B */
+        audio_ch_play(2, 823, 1, 100); /* ambience2 */
+        audio_ch_play(3, 826, 1, 0);   /* machineturn2 */
+        ps2_texture_load(1071, "host:assets_ps2/gfx/dream_bg.gs2", TEX_PSM_PAL8);
+        ps2_texture_load(1072, "host:assets_ps2/gfx/dream_bon0.gs2", TEX_PSM_PAL8);
+        ps2_texture_load(1073, "host:assets_ps2/gfx/dream_chi0.gs2", TEX_PSM_PAL8);
+    }
+    g_cine_timer++;
+
+    if (g_cine_err > 0) {
+        g_cine_err++;
+        if (g_cine_err >= 180 || pad_pressed(PAD_START) || pad_pressed(PAD_CROSS)) {
+            game_save_cine();
+            g_cine_timer = 0;
+            g_cine_err = 0;
+            enter_main_menu();
+        }
+        return;
+    }
+
+    int moving = 0;
+    if (pad_held(PAD_LEFT) || pad_stick_lx() < -0.35f) {
+        if (g_cine_pan < 0.0f) { g_cine_pan += 3.0f; moving = 1; }
+        if (g_cine_pan > 0.0f) g_cine_pan = 0.0f;
+    }
+    if (pad_held(PAD_RIGHT) || pad_stick_lx() > 0.35f) {
+        if (g_cine_pan > -360.0f) { g_cine_pan -= 3.0f; moving = 1; }
+        if (g_cine_pan < -360.0f) g_cine_pan = -360.0f;
+    }
+    audio_ch_volume(3, moving ? 50 : 0);
+
+    float target_pup = -g_cine_pan + 120.0f;
+    if (g_cine_pup_x < target_pup) g_cine_pup_x += 2.5f;
+    else if (g_cine_pup_x > target_pup) g_cine_pup_x -= 2.5f;
+
+    if (g_cine_timer == 1800) audio_ch_play(4, 856, 0, 100); /* Robot @ 30s */
+    if (g_cine_timer == 1920) audio_ch_play(4, 830, 0, 100); /* staticend2 @ 32s */
+    if (g_cine_timer >= 1980 || pad_pressed(PAD_START)) {
+        audio_stop_sfx(-1);
+        g_cine_err = 1;
+        ps2_texture_load(1078, g_cine_seen ? "host:assets_ps2/gfx/err_2.gs2" : "host:assets_ps2/gfx/err_1.gs2", TEX_PSM_PAL8);
+    }
+}
+
+static void state_cutscene_render(void)
+{
+    gs_draw_rect(0, 0, 640, 448, 0, 0, 0, 255);
+    if (g_cine_err > 0) {
+        if (g_cine_seen) {
+            ps2_texture_load(1078, "host:assets_ps2/gfx/err_2.gs2", TEX_PSM_PAL8);
+            gs_draw_sprite(1078, 288, 212, 64, 24, 0, 0, 1, 1, 255, 255, 255, 255);
+        } else {
+            ps2_texture_load(1078, "host:assets_ps2/gfx/err_1.gs2", TEX_PSM_PAL8);
+            gs_draw_sprite(1078, 224, 204, 192, 40, 0, 0, 1, 1, 255, 255, 255, 255);
+        }
+        return;
+    }
+
+    int variant = (g_saved_night == 3) ? 1 : (g_saved_night >= 4) ? 2 : 0;
+    const char *bpath = (variant == 1) ? "host:assets_ps2/gfx/dream_bon1.gs2"
+                      : (variant == 2) ? "host:assets_ps2/gfx/dream_bon2.gs2"
+                      :                  "host:assets_ps2/gfx/dream_bon0.gs2";
+    const char *cpath = (variant == 1) ? "host:assets_ps2/gfx/dream_chi1.gs2"
+                      : (variant == 2) ? "host:assets_ps2/gfx/dream_chi2.gs2"
+                      :                  "host:assets_ps2/gfx/dream_chi0.gs2";
+
+    ps2_texture_load(1071, "host:assets_ps2/gfx/dream_bg.gs2", TEX_PSM_PAL8);
+    gs_draw_sprite(1071, g_cine_pan, 0.0f, 1000.0f, 448.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+
+    ps2_texture_load(1072, bpath, TEX_PSM_PAL8);
+    gs_draw_sprite(1072, g_cine_pan + 70.0f, 70.0f, 260.0f, 340.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+
+    ps2_texture_load(1073, cpath, TEX_PSM_PAL8);
+    gs_draw_sprite(1073, g_cine_pan + 660.0f, 70.0f, 260.0f, 340.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+
+    if (g_saved_night == 4 && g_cine_pan >= -20.0f) {
+        ps2_texture_load(1074, "host:assets_ps2/gfx/dream_gf.gs2", TEX_PSM_PAL8);
+        gs_draw_sprite(1074, g_cine_pan + 20.0f, 110.0f, 220.0f, 280.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+    }
+    if (g_saved_night >= 5) {
+        ps2_texture_load(1075, "host:assets_ps2/gfx/dream_pup.gs2", TEX_PSM_PAL8);
+        gs_draw_sprite(1075, g_cine_pan + g_cine_pup_x, 45.0f, 230.0f, 350.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+    }
+
+    if (ASSET_ID_SPRITE_FREDDY_MASK >= 0) {
+        ps2_texture_load(ASSET_ID_SPRITE_FREDDY_MASK, ASSET_PATH(ASSET_ID_SPRITE_FREDDY_MASK), ASSET_PSM(ASSET_ID_SPRITE_FREDDY_MASK));
+        gs_draw_sprite(ASSET_ID_SPRITE_FREDDY_MASK, -12.0f, -10.0f, 664.0f, 468.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+    }
+
+    static const int static_ids[6] = {
+        ASSET_ID_STATIC_0, ASSET_ID_STATIC_1, ASSET_ID_STATIC_2,
+        ASSET_ID_STATIC_3, ASSET_ID_STATIC_4, ASSET_ID_STATIC_5
+    };
+    int st_id = static_ids[(g_cine_timer / 3) % 6];
+    int st_a = ((g_cine_timer / 6) % 10 >= 6) ? 140 : 45;
+    ps2_texture_load(st_id, ASSET_PATH(st_id), ASSET_PSM(st_id));
+    gs_draw_sprite(st_id, 0, 0, 640, 448, 0, 0, 1, 1, 255, 255, 255, (unsigned char)st_a);
+
+    if (g_cine_timer >= 1920) {
+        gs_draw_rect(0, 0, 640, 448, 0, 0, 0, 255);
+    } else if (g_cine_timer < 120) {
+        int a = ((120 - g_cine_timer) * 255) / 120;
+        gs_draw_rect(0, 0, 640, 448, 0, 0, 0, (unsigned char)a);
+    }
+    gs_print_scaled(24, 422, 0.42f, "[IZQ/DER] MIRAR   [START] SALTAR");
+}
+
 static void state_6am_advance(void)
 {
     g_6am_timer = 0;
@@ -574,7 +735,7 @@ static game_state_t g_dev_prev_state = STATE_MENU;
 
 static void dev_menu_update(void)
 {
-    const int total = 38;
+    const int total = 39;
     if (pad_pressed(PAD_UP))   g_dev_sel = (g_dev_sel + total - 1) % total;
     if (pad_pressed(PAD_DOWN)) g_dev_sel = (g_dev_sel + 1) % total;
     if (pad_pressed(PAD_LEFT))  g_dev_sel = (g_dev_sel >= 6) ? g_dev_sel - 6 : 0;
@@ -612,11 +773,13 @@ static void dev_menu_update(void)
             case 34: game_dev_trigger_jumpscare(ANIM_WITHERED_FOXY); break;
             case 35: game_dev_trigger_jumpscare(ANIM_PUPPET); break;
             case 36: game_dev_trigger_jumpscare(ANIM_GOLDEN_FREDDY); break;
-            default:
-                g_game.state = STATE_MENU;
-                g_menu_selection = 0;
+            case 37:
                 audio_stop_sfx(-1);
-                audio_play_sfx(ASSET_ID_SFX_MENU_MUSIC, 1, 80);
+                g_cine_timer = 0; g_cine_pan = -180.0f; g_cine_pup_x = 120.0f; g_cine_err = 0;
+                g_game.state = STATE_CUTSCENE;
+                break;
+            default:
+                enter_main_menu();
                 break;
         }
     }
@@ -624,7 +787,7 @@ static void dev_menu_update(void)
 
 static void dev_menu_render(void)
 {
-    static const char *items[38] = {
+    static const char *items[39] = {
         "SALTAR A 6:00 AM (NOCHE ACTUAL)",
         "ANIM 5 AM -> 6 AM + CONFETI",
         "FINAL NOCHE 5 (CHEQUE + MUSICA)",
@@ -662,6 +825,7 @@ static void dev_menu_render(void)
         "SCREAMER: WITHERED FOXY",
         "SCREAMER: THE PUPPET",
         "SCREAMER: GOLDEN FREDDY",
+        "CINEMATICA DREAM (INTRO)",
         "VOLVER AL MENU PRINCIPAL"
     };
     gs_draw_rect(0, 0, 640, 448, 10, 12, 18, 255);
@@ -671,7 +835,7 @@ static void dev_menu_render(void)
     const int vis = 12;
     int top = g_dev_sel - vis / 2;
     if (top < 0) top = 0;
-    if (top > 38 - vis) top = 38 - vis;
+    if (top > 39 - vis) top = 39 - vis;
 
     for (int i = 0; i < vis; i++) {
         int idx = top + i;
@@ -684,7 +848,7 @@ static void dev_menu_render(void)
         }
     }
     gs_draw_rect(24, 396, 592, 28, 20, 24, 36, 255);
-    gs_print_scaled(36, 401, 0.48f, "ITEM %02d/38  ARRIBA/ABAJO  IZQ/DER: PAG", g_dev_sel + 1);
+    gs_print_scaled(36, 401, 0.48f, "ITEM %02d/39  ARRIBA/ABAJO  IZQ/DER: PAG", g_dev_sel + 1);
 }
 
 static void night_input_update(void)
@@ -786,8 +950,8 @@ int main(int argc, char **argv)
     engine_init();
     game_init();
     game_load_progress();
-    g_game.state = STATE_MENU;
-    audio_play_sfx(ASSET_ID_SFX_MENU_MUSIC, 1, 80);
+    g_warn_timer = 0;
+    g_game.state = STATE_WARNING;
 
     while (g_running) {
         gs_begin_frame();
@@ -806,6 +970,16 @@ int main(int argc, char **argv)
         }
 
         switch (g_game.state) {
+            case STATE_WARNING:
+                state_warning_update();
+                state_warning_render();
+                break;
+
+            case STATE_CUTSCENE:
+                state_cutscene_update();
+                state_cutscene_render();
+                break;
+
             case STATE_MENU:
                 menu_update();
                 menu_render();

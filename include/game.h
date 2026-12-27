@@ -19,6 +19,8 @@ typedef enum {
     STATE_JUMPSCARE,
     STATE_CALL,
     STATE_DEV_MENU,
+    STATE_WARNING,
+    STATE_CUTSCENE,
 } game_state_t;
 
 /* ========================================================================
@@ -163,5 +165,8 @@ void game_dev_trigger_tb_slide(void);
 void game_dev_trigger_office_anim(int anim_idx);
 void game_dev_trigger_jumpscare(animatronic_id_t id);
 void game_dev_end_night(int night, int custom);
+
+extern int g_cine_seen;
+void game_save_cine(void);
 
 #endif /* GAME_H */
