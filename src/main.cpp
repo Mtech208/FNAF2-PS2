@@ -425,18 +425,30 @@ static void state_warning_render(void)
                    255, 255, 255, (unsigned char)a);
 }
 
+static int g_cine_st_alpha = 5;
+
 static void state_cutscene_update(void)
 {
     if (g_cine_timer == 0) {
+        g_cine_st_alpha = 5;
         audio_stop_sfx(-1);
-        audio_ch_play(1, 857, 1, 100); /* Scary_Space_B */
-        audio_ch_play(2, 823, 1, 100); /* ambience2 */
-        audio_ch_play(3, 826, 1, 0);   /* machineturn2 */
+        audio_ch_play(1, 45, 1, 100); /* Scary_Space_B */
+        audio_ch_play(2, 46, 1, 100); /* ambience2 */
+        audio_ch_play(3, 48, 1, 0);   /* machineturn2 */
         ps2_texture_load(1071, "host:assets_ps2/gfx/dream_bg.gs2", TEX_PSM_PAL8);
         ps2_texture_load(1072, "host:assets_ps2/gfx/dream_bon0.gs2", TEX_PSM_PAL8);
         ps2_texture_load(1073, "host:assets_ps2/gfx/dream_chi0.gs2", TEX_PSM_PAL8);
+        ps2_texture_load(1076, "host:assets_ps2/gfx/dream_mask.gs2", TEX_PSM_PAL8);
     }
     g_cine_timer++;
+
+    /* frame_13 grupos 7-12: cada 100ms (6f) static casi invisible (5), salvo destellos breves */
+    if (g_cine_timer % 6 == 0) {
+        int r = (rand() % 10) + 1;
+        if (r <= 6) g_cine_st_alpha = 5;
+        else if (r <= 9) g_cine_st_alpha = 15 + (rand() % 20);
+        else g_cine_st_alpha = 55 + (rand() % 80);
+    }
 
     if (g_cine_err > 0) {
         g_cine_err++;
@@ -464,8 +476,8 @@ static void state_cutscene_update(void)
     if (g_cine_pup_x < target_pup) g_cine_pup_x += 2.5f;
     else if (g_cine_pup_x > target_pup) g_cine_pup_x -= 2.5f;
 
-    if (g_cine_timer == 1800) audio_ch_play(4, 856, 0, 100); /* Robot @ 30s */
-    if (g_cine_timer == 1920) audio_ch_play(4, 830, 0, 100); /* staticend2 @ 32s */
+    if (g_cine_timer == 1800) audio_ch_play(4, 49, 0, 100); /* Robot @ 30s */
+    if (g_cine_timer == 1920) audio_ch_play(4, 51, 0, 100); /* staticend2 @ 32s */
     if (g_cine_timer >= 1980 || pad_pressed(PAD_START)) {
         audio_stop_sfx(-1);
         g_cine_err = 1;
@@ -513,19 +525,16 @@ static void state_cutscene_render(void)
         gs_draw_sprite(1075, g_cine_pan + g_cine_pup_x, 45.0f, 230.0f, 350.0f, 0, 0, 1, 1, 255, 255, 255, 255);
     }
 
-    if (ASSET_ID_SPRITE_FREDDY_MASK >= 0) {
-        ps2_texture_load(ASSET_ID_SPRITE_FREDDY_MASK, ASSET_PATH(ASSET_ID_SPRITE_FREDDY_MASK), ASSET_PSM(ASSET_ID_SPRITE_FREDDY_MASK));
-        gs_draw_sprite(ASSET_ID_SPRITE_FREDDY_MASK, -12.0f, -10.0f, 664.0f, 468.0f, 0, 0, 1, 1, 255, 255, 255, 255);
-    }
+    ps2_texture_load(1076, "host:assets_ps2/gfx/dream_mask.gs2", TEX_PSM_PAL8);
+    gs_draw_sprite(1076, 0.0f, 0.0f, 640.0f, 448.0f, 0, 0, 1, 1, 255, 255, 255, 255);
 
     static const int static_ids[6] = {
         ASSET_ID_STATIC_0, ASSET_ID_STATIC_1, ASSET_ID_STATIC_2,
         ASSET_ID_STATIC_3, ASSET_ID_STATIC_4, ASSET_ID_STATIC_5
     };
     int st_id = static_ids[(g_cine_timer / 3) % 6];
-    int st_a = ((g_cine_timer / 6) % 10 >= 6) ? 140 : 45;
     ps2_texture_load(st_id, ASSET_PATH(st_id), ASSET_PSM(st_id));
-    gs_draw_sprite(st_id, 0, 0, 640, 448, 0, 0, 1, 1, 255, 255, 255, (unsigned char)st_a);
+    gs_draw_sprite(st_id, 0, 0, 640, 448, 0, 0, 1, 1, 255, 255, 255, (unsigned char)g_cine_st_alpha);
 
     if (g_cine_timer >= 1920) {
         gs_draw_rect(0, 0, 640, 448, 0, 0, 0, 255);
