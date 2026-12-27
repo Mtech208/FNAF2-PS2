@@ -1,0 +1,23 @@
+# Binarios, builds y compilados
+build/
+*.o
+*.elf
+*.dat
+host*
+tools/__pycache__/
+*.pyc
+
+# Backups y archivos temporales / de trabajo
+include_backup/
+src_backup/
+VARIOS/
+decomp/
+3/
+claude weas 17 diciembre 2026/
+FNAF2/
+FNAF2 PS2 FILES/
+assets_ps2/
+*.exe
+*.rar
+*.zip
+*.diff
