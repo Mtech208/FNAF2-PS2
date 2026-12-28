@@ -21,11 +21,14 @@ static void menu_update(void)
 {
     g_menu_timer++;
 
+    int max_sel = (g_stars_mask & 2) ? 2 : 1;
+    if (g_menu_selection > max_sel) g_menu_selection = max_sel;
+
     if (pad_pressed(PAD_UP) || pad_stick_ly() < -0.5f) {
         if (g_menu_selection > 0) g_menu_selection--;
     }
     if (pad_pressed(PAD_DOWN) || pad_stick_ly() > 0.5f) {
-        if (g_menu_selection < 2) g_menu_selection++;
+        if (g_menu_selection < max_sel) g_menu_selection++;
     }
 
     if (pad_pressed(PAD_CROSS) || pad_pressed(PAD_START)) {
@@ -109,11 +112,13 @@ static void menu_render(void)
                    a1, a1, a1, 255);
     gs_print(280, 302, "NIGHT %d", g_saved_night);
 
-    int a2 = (g_menu_selection == 2) ? 255 : 150;
-    ps2_texture_load(ASSET_ID_MENU_CUSTOM, ASSET_PATH(ASSET_ID_MENU_CUSTOM), ASSET_PSM(ASSET_ID_MENU_CUSTOM));
-    gs_draw_sprite(ASSET_ID_MENU_CUSTOM, 86, 346, 240, 30,
-                   0.0f, 0.0f, 1.0f, 1.0f,
-                   a2, a2, a2, 255);
+    if (g_stars_mask & 2) {
+        int a2 = (g_menu_selection == 2) ? 255 : 150;
+        ps2_texture_load(ASSET_ID_MENU_CUSTOM, ASSET_PATH(ASSET_ID_MENU_CUSTOM), ASSET_PSM(ASSET_ID_MENU_CUSTOM));
+        gs_draw_sprite(ASSET_ID_MENU_CUSTOM, 86, 346, 240, 30,
+                       0.0f, 0.0f, 1.0f, 1.0f,
+                       a2, a2, a2, 255);
+    }
 
     /* Estrellas desbloqueadas reales (tex_584: Noche 5, Noche 6, 10/20) */
     for (int s = 0; s < 3; s++) {
