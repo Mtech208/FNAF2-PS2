@@ -487,7 +487,7 @@ static void state_cutscene_update(void)
     if (g_cine_timer >= 1980 || pad_pressed(PAD_START)) {
         audio_stop_sfx(-1);
         g_cine_err = 1;
-        ps2_texture_load(1078, g_cine_seen ? "host:assets_ps2/gfx/err_2.gs2" : "host:assets_ps2/gfx/err_1.gs2", TEX_PSM_PAL8);
+        ps2_texture_load(1078, g_cine_seen ? "host:assets_ps2/gfx/err_1.gs2" : "host:assets_ps2/gfx/err_2.gs2", TEX_PSM_PAL8);
     }
 }
 
@@ -498,11 +498,11 @@ static void state_cutscene_render(void)
         /* frame_14/15 grupo 2: Active visible solo 1000ms (60f) en la esquina superior izquierda, luego negro */
         if (g_cine_err <= 60) {
             if (g_cine_seen) {
-                ps2_texture_load(1078, "host:assets_ps2/gfx/err_2.gs2", TEX_PSM_PAL8);
-                gs_draw_sprite(1078, 19.0f, 7.0f, 27.0f, 8.0f, 0, 0, 1, 1, 255, 255, 255, 255);
-            } else {
                 ps2_texture_load(1078, "host:assets_ps2/gfx/err_1.gs2", TEX_PSM_PAL8);
                 gs_draw_sprite(1078, 12.0f, 9.0f, 66.0f, 12.0f, 0, 0, 1, 1, 255, 255, 255, 255);
+            } else {
+                ps2_texture_load(1078, "host:assets_ps2/gfx/err_2.gs2", TEX_PSM_PAL8);
+                gs_draw_sprite(1078, 19.0f, 7.0f, 27.0f, 8.0f, 0, 0, 1, 1, 255, 255, 255, 255);
             }
         }
         return;
