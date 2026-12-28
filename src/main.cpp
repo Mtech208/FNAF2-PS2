@@ -136,7 +136,7 @@ static void menu_render(void)
                        ca, ca, ca, 255);
     }
 
-    gs_print_scaled(405, 422, 0.45f, "Porteado por Mtech08");
+    gs_print_scaled(435, 422, 0.45f, "Ported by Mtech08");
 }
 
 /* ========================================================================
