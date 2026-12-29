@@ -34,7 +34,7 @@ CXXFLAGS := $(CFLAGS) -fno-exceptions -fno-rtti -fno-threadsafe-statics \
 ASFLAGS  := -I$(INCDIR)
 LDFLAGS  := -L$(PS2SDK)/ee/lib -L$(PS2DEV)/gsKit/lib -L$(PS2SDK)/ports/lib \
             -lgskit_toolkit -lgskit -ldmakit -lpng -lz -ljpeg \
-            -laudsrv -lpad -lm -lc \
+            -laudsrv -lpad -lps2_drivers -lm -lc \
             -T$(PS2SDK)/ee/startup/linkfile
 
 EE_BIN_TARGET := fnaf2.elf
