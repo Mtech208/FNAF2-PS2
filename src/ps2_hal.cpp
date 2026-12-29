@@ -36,6 +36,12 @@ static char g_fs_prefix[128] = "host:";
 
 void ps2_fs_init(const char *argv0)
 {
+    /* Si se lanzó desde CD/DVD/ISO (cdrom0:\FNAF2.ELF;1) */
+    if (argv0 && (strncmp(argv0, "cdrom0:", 7) == 0 || strncmp(argv0, "cdfs:", 5) == 0)) {
+        snprintf(g_fs_prefix, sizeof(g_fs_prefix), "cdrom0:\\");
+        printf("FS prefix desde argv[0] (ISO): %s\n", g_fs_prefix);
+        return;
+    }
     /* Si se lanzó desde USB/MC/HDD (mass:/ruta/fnaf2.elf), usar esa misma carpeta */
     if (argv0 && strncmp(argv0, "host:", 5) != 0) {
         const char *slash = strrchr(argv0, '/');
@@ -49,31 +55,49 @@ void ps2_fs_init(const char *argv0)
             return;
         }
     }
-    /* Probar rutas candidatas (PCSX2 host:, USB carpeta, USB raíz) */
+    /* Probar rutas candidatas (PCSX2 host:, ISO cdrom0:, USB carpeta, USB raíz) */
     static const char *prefixes[] = {
         "host:",
+        "cdrom0:\\",
         "mass:/FNAF2 PS2 FILES/",
         "mass:FNAF2 PS2 FILES/",
         "mass:/",
         "mass:"
     };
     for (int i = 0; i < (int)(sizeof(prefixes) / sizeof(prefixes[0])); i++) {
-        char test[192];
-        snprintf(test, sizeof(test), "%sassets_ps2/gfx/tex_319.gs2", prefixes[i]);
-        int fd = open(test, O_RDONLY);
+        char test[192], resolved[256];
+        snprintf(g_fs_prefix, sizeof(g_fs_prefix), "%s", prefixes[i]);
+        const char *rtest = ps2_resolve_path("host:assets_ps2/gfx/tex_319.gs2", resolved, sizeof(resolved));
+        int fd = open(rtest, O_RDONLY);
         if (fd >= 0) {
             close(fd);
-            snprintf(g_fs_prefix, sizeof(g_fs_prefix), "%s", prefixes[i]);
             printf("FS prefix detectado: %s\n", g_fs_prefix);
             return;
         }
+        (void)test;
     }
+    snprintf(g_fs_prefix, sizeof(g_fs_prefix), "host:");
 }
 
 const char *ps2_resolve_path(const char *path, char *buf, int buf_sz)
 {
     if (!path || !buf || buf_sz <= 0) return path;
     if (strncmp(path, "host:", 5) == 0) {
+        if (strncmp(g_fs_prefix, "cdrom0:", 7) == 0) {
+            const char *rel = path + 5;
+            while (*rel == '/' || *rel == '\\') rel++;
+            int pos = snprintf(buf, (size_t)buf_sz, "%s", g_fs_prefix);
+            for (; *rel && pos < buf_sz - 3; rel++) {
+                char c = *rel;
+                if (c == '/') c = '\\';
+                else if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+                buf[pos++] = c;
+            }
+            buf[pos++] = ';';
+            buf[pos++] = '1';
+            buf[pos] = '\0';
+            return buf;
+        }
         snprintf(buf, (size_t)buf_sz, "%s%s", g_fs_prefix, path + 5);
         return buf;
     }
@@ -859,6 +883,7 @@ int audio_init(void)
     char irx_path[256];
     const char *irx = ps2_resolve_path("host:audsrv.irx", irx_path, sizeof(irx_path));
     if (SifLoadModule(irx, 0, NULL) < 0 &&
+        SifLoadModule("cdrom0:\\AUDSRV.IRX;1", 0, NULL) < 0 &&
         SifLoadModule("host:audsrv.irx", 0, NULL) < 0 &&
         SifLoadModule("mass:/FNAF2 PS2 FILES/audsrv.irx", 0, NULL) < 0 &&
         SifLoadModule("mass:audsrv.irx", 0, NULL) < 0) {

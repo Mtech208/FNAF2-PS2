@@ -2,6 +2,7 @@
 build/
 *.o
 *.elf
+*.iso
 *.dat
 host*
 tools/__pycache__/

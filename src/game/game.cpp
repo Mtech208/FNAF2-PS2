@@ -51,8 +51,9 @@ void game_load_progress(void)
 static void write_save_file(void)
 {
     char path[256];
+    const char *resolved = ps2_resolve_path("host:fnaf2_save.dat", path, sizeof(path));
     const char *cands[3] = {
-        ps2_resolve_path("host:fnaf2_save.dat", path, sizeof(path)),
+        (strncmp(resolved, "cdrom0:", 7) == 0) ? "mc0:fnaf2_save.dat" : resolved,
         "mc0:fnaf2_save.dat",
         "fnaf2_save.dat"
     };
