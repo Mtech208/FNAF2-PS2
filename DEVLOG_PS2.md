@@ -230,3 +230,12 @@ Se creó `tools/extract_and_convert.py` que procesa assets_raw/ y genera:
 ## ADVERTENCIA LEGAL
 
 Los assets de Five Nights at Freddy's 2 son propiedad de ScottGames / Clickteam. Esta documentación es únicamente para usuarios que posean una copia legal del juego y deseen usarla con este port homebrew de PS2. No distribuyas assets extraídos.
+
+
+- **21–28 Dic 2026 — DEV MENU, Minijuegos exactos, 6 AM real, Warning/Cinemática e ISO PS2:**
+  - **DEV MENU (`L3 + R3`, 39 opciones):** ampliado en `src/main.cpp` y `src/game/game.cpp` (`game_dev_trigger_office_anim`) para probar finales, 6 AM, todas las animaciones de oficina/ducto/pasillo, cinemática `dream`, los 4 minijuegos y los 10 screamers.
+  - **Auditoría de cámaras y sprites:** habilitado `F2_TEX_CAM5_TOY_CHICA = 444` en `include/anim_map_generated.h`, corregida Toy Chica en CAM 01 (`443`), Mangle+Foxy en pasillo (`600`) y Golden Freddy en pasillo.
+  - **Minijuegos 100% fieles al `.exe` (`frame_19`, `23`, `24`, `25`):** extraídos y convertidos los 23 frames faltantes de caminata/muerte (`mg_*.gs2`), Puppet guía, Mangle en `(2,4)`, tiempos reales `10s/20s` y desaceleración `add_to_timer` en *Take Cake* y ciclo 2 de *Foxy Go! Go! Go!*.
+  - **Pantalla 6 AM sincronizada (`frame_05.txt`):** fade-out suave de 45 frames con precarga escalonada, giro 7-segmentos a `speed 10` (`180` frames / `3.0 s`), `CROWD_SMALL_CHIL` (`848`) en el frame 180, y los **21 sprites triangulares giratorios reales** de `Active 21` (`conf_0..20.gs2`).
+  - **Pantalla `WARNING!`, cinemática `dream` (`frame_13/14/15`), crédito y bloqueo Custom Night:** añadidos `STATE_WARNING` (`warn.gs2`), `STATE_CUTSCENE` (escala exacta `2500×768 -> 1458×448`, `dream_mask.gs2`, sonidos `45/46/48/49/51`, `err` tras la primera vez y `it's me` en repeticiones), `"Ported by Mtech08"` en el menú principal y ocultamiento de Custom Night hasta completar la Noche 6.
+  - **ISO booteable para PS2 real y emulador (`FNAF2_PS2.iso`):** añadido soporte `cdfs:/` mediante `init_cdfs_driver()` (`-lps2_drivers`) en `src/ps2_hal.cpp` y redirección de guardado a `mc0:fnaf2_save.dat` en `src/game/game.cpp`.

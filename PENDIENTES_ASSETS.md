@@ -1,26 +1,15 @@
-# Pendiente para llegar a "identico" (necesita datos que solo tienes tu)
+# Estado de Assets Pendientes (Resuelto)
 
-## 1. Sonidos (lo mas importante)
-El handle de sonido de Fusion NO es el numero de `sfx_N.wav` (p. ej. el grito de jumpscare es el handle 62 y el port lo tenia en sfx_18).
-```
-python3 tools/fnaf2_sounds.py FiveNightsatFreddys2.exe decomp assets_ps2/sfx include/snd_map.h
-```
-Genera `include/snd_map.h` completo (empareja por tamano de datos). Pega aqui la salida si queda algun handle sin resolver.
-Hasta entonces solo suenan los pares ya identificados (blip, caja de musica, clic de luz, mascara, jumpscare).
+Todos los elementos de este registro fueron extraídos de `FiveNightsatFreddys2.exe` e integrados al port:
 
-## 2. Posiciones del HUD
-```
-python3 tools/fnaf2_layout.py FiveNightsatFreddys2.exe decomp layout_out
-```
-Pega `layout_frame_03.txt` (o dime las lineas de `danger 1`, `danger 2`, `wind up text`, `music button`, `flip animation`).
-
-## 3. IDs de textura que debes mirar en tu carpeta de texturas
-| Que | Objeto (handle) | Que buscar |
-|---|---|---|
-| Aviso caja de musica, oficina | `danger 1` (170) | Animation-0 y Animation-12 |
-| Aviso caja de musica, camara | `danger 2` (171) | Animation-0 y Animation-12 |
-| Animacion de subir monitor | `flip animation` (97) | todos los frames -> exportar como `flip_up_0..N.gs2` |
-| Animacion de bajar monitor | `flip down` (98) | todos los frames -> `flip_down_0..N.gs2` |
-| Toy Chica en Main Hall con luz | Active 16, Animation-49 | confirmar que es la 440 (1600x768) |
-| Toy Chica en ducto izquierdo con luz | Active 16, Animation-52 | confirmar que es la 442 |
-Rellena los `ASSET_ID_DANGER_*` y `DANGER_*_X/Y/W/H` en `include/asset_config.h`.
+1. **Sonidos (`include/snd_map_generated.inc` + `src/game/snd_map.cpp`):**
+   - 66/66 handles resueltos y verificados contra `FiveNightsatFreddys2.exe` (`0-based`, incluyendo llamadas 1..6, pasos, ductos, radio de Mangle, `windup2`, `chimes`, `CROWD_SMALL_CHIL`, `Robot`, `staticend2` y `Xscream2`).
+2. **Posiciones del HUD y animaciones (`include/anim_map_generated.h`, `src/game/game.cpp`, `src/main.cpp`):**
+   - `danger 1/2`: `492` / `494`.
+   - `flip_up` / `flip_down`: 10 frames reales (`97..113`).
+   - Toy Chica en CAM 01 (`443`), CAM 05 (`F2_TEX_CAM5_TOY_CHICA = 444`), CAM 07 (`438/442`), Mangle+Foxy en pasillo (`600`) y Golden Freddy en pasillo.
+   - Transparencia en animaciones de oficina (`187`, `221`, `246`, `615`) y los `132` frames de screamers (`jump_*_*.gs2`).
+3. **Minijuegos, 6 AM e Intro (`assets_ps2/gfx/`):**
+   - `mg_*.gs2` (58 sprites + animaciones de caminata/muerte para los 4 minijuegos).
+   - `conf_0..20.gs2` (21 frames triangulares giratorios de `Active 21`).
+   - `warn.gs2`, `dream_bg.gs2`, `dream_mask.gs2`, `dream_bon0..2.gs2`, `dream_chi0..2.gs2`, `dream_gf.gs2`, `dream_pup.gs2`, `err_1.gs2`, `err_2.gs2`.

@@ -6,7 +6,7 @@ Este paquete contiene **únicamente el código fuente, cabeceras, herramientas d
 
 ## 1. Entorno de Compilación y Estructura del Paquete
 
-- **Toolchain:** `ps2dev` (`mips64r5900el-ps2-elf-g++`, `-std=c++17`) con `gsKit`, `dmaKit`, `audsrv`, `libpad`, `libpng`, `zlib`, `libjpeg`.
+- **Toolchain:** `ps2dev` (`mips64r5900el-ps2-elf-g++`, `-std=c++17`) con `gsKit`, `dmaKit`, `audsrv`, `libpad`, `libps2_drivers` (`cdfs`), `libpng`, `zlib`, `libjpeg`.
 - **Flags clave (`Makefile`):** `-O2 -G0 -D_EE -fno-exceptions -fno-rtti -fsingle-precision-constant -ffunction-sections -fdata-sections`.
   - `-G0` evita desbordar `.sdata/.sbss` (64 KB).
   - `-fsingle-precision-constant` fuerza aritmética `float` de 32 bits en la FPU del EE.
@@ -15,11 +15,11 @@ Este paquete contiene **únicamente el código fuente, cabeceras, herramientas d
 | Ruta | Propósito |
 | :--- | :--- |
 | `Makefile` | Compilación del ELF (`fnaf2.elf` / `fnaf2_stripped.elf`). |
-| `include/ps2_hal.h`, `src/ps2_hal.cpp` | HAL de PS2: inicialización GS/NTSC `640×448`, pads DualShock 2, caché de texturas en EE RAM/VRAM, mezclador de audio software sobre `audsrv`, detección de prefijo `host:` / `mass:`. |
+| `include/ps2_hal.h`, `src/ps2_hal.cpp` | HAL de PS2: inicialización GS/NTSC `640×448`, pads DualShock 2, caché de texturas en EE RAM/VRAM, mezclador de audio software sobre `audsrv`, detección de prefijo `host:` / `mass:` / `cdfs:/` (`init_cdfs_driver()`). |
 | `include/engine.h`, `src/engine/loop.cpp` | Loop principal 60 Hz y gestión estática de escena/objetos (`MAX_FRAME_OBJECTS`). |
 | `include/fnaf2_core.h`, `src/game/fnaf2_core.cpp` | Núcleo puro de lógica e IA de la noche (sin dependencias PS2), transcrito 1:1 del volcado de eventos de `FiveNightsatFreddys2.exe` (`frame_03.txt`). |
 | `include/game.h`, `src/game/game.cpp` | Puente `fnaf2_core` ↔ renderizado 2D, audio por canales, llamadas + subtítulos, precarga de jumpscares, 4 minijuegos y helpers de `DEV MENU`. |
-| `src/main.cpp` | Máquina de estados (`STATE_MENU`, `STATE_CUSTOM_NIGHT`, `STATE_NIGHT`, `STATE_6AM`, `STATE_GAME_OVER`, `STATE_MINIGAME`, `STATE_DEV_MENU`), pantallas finales y menú dev (`L3 + R3`). |
+| `src/main.cpp` | Máquina de estados (`STATE_WARNING`, `STATE_CUTSCENE`, `STATE_MENU`, `STATE_CUSTOM_NIGHT`, `STATE_NIGHT`, `STATE_6AM`, `STATE_GAME_OVER`, `STATE_MINIGAME`, `STATE_DEV_MENU`), pantallas finales y menú dev (`L3 + R3`). |
 | `src/game/snd_map.cpp`, `include/snd_map_generated.inc`, `include/snd_map.json` | Mapeo de IDs de sonido del `.exe` original → IDs `sfx_N` del port (`804 + N`). |
 | `include/asset_config.h`, `include/asset_ids.h`, `include/asset_manifest.h`, `include/anim_map_generated.h` | Manifiesto de assets (`NUM_ASSETS = 870`), dimensiones originales/PoT, formato PSM y escalas UV. |
 | `tools/test_core.cpp`, `tools/test_game_glue.cpp`, `tools/test_bot.cpp`, `tools/stubs/` | Pruebas unitarias e integración en PC (con stubs de `ps2sdk`/`gsKit`). |
@@ -40,7 +40,8 @@ Este paquete contiene **únicamente el código fuente, cabeceras, herramientas d
   - `TEX_CACHE_RAM_LIMIT = 15 MB` en EE RAM.
   - Política **LRU** basada en `frame_used` (`g_current_frame`): cuando `g_vram_used > TEX_CACHE_RAM_LIMIT`, expulsa texturas no fijadas (`!pinned`) con antigüedad `> 2` frames (o `0` si hace falta).
   - `game_preload_essential_textures()` precarga y fija (`pinned`) menú, oficina, ventiladores, máscara, flip de cámaras y HUD para evitar expulsiones al cambiar de cámara.
-  - `TEX_SLOT_MAP_MAX = 1024`: lookup `O(1)` por `g_tex_slot_map[tex_id]` para IDs `< 1024`; IDs `>= 1024` (como `1040..1060` del confeti de 6 AM) usan búsqueda lineal sobre `g_texture_count`.
+  - `TEX_SLOT_MAP_MAX = 1024`: lookup `O(1)` por `g_tex_slot_map[tex_id]` para IDs `< 1024`; IDs `>= 1024` (como `1040..1060` del confeti de 6 AM y `1070..1078` de `WARNING!/dream/err`) usan búsqueda lineal sobre `g_texture_count`.
+  - **Arranque desde ISO (`FNAF2_PS2.iso`):** `ps2_fs_init()` detecta `cdrom0:`/`cdfs:`, inicializa `init_cdfs_driver()` (`libps2_drivers.a`) y `ps2_resolve_path()` convierte rutas a `cdfs:/...` en mayúsculas; `write_save_file()` redirige `fnaf2_save.dat` a `mc0:fnaf2_save.dat`.
 
 ### 2.2 Sistema de Audio (`audsrv` + Mezclador Software)
 - **Frecuencia:** `22050 Hz` (`AUDIO_SAMPLE_RATE`).
@@ -76,7 +77,10 @@ El archivo `src/game/fnaf2_core.cpp` implementa la simulación exacta a **60 Hz*
   - Al cumplirse las 6 AM, `g_finish_fade` realiza un fundido a negro de `45` frames mientras precarga 1 por frame los `13` sprites de 7 segmentos (`295..430`, `293`) y los `21` sprites triangulares giratorios del confeti (`conf_0..20.gs2`).
   - Animación de reloj `5 → 6` (`18` frames @ `speed 10` = `180` frames / `3.0 s`), disparo de `CROWD_SMALL_CHIL` (`848`) en `frame 180`, emisión progresiva de hasta `20` confetis (`Active 21`, `30 fps`), y transición en `frame 480` (`8.0 s`) hacia la siguiente noche o cheque/periódico/Pink Slip (`musicbox2`, `sfx 828`).
 - **Minijuegos (`STATE_MINIGAME`):** implementados con sprites `mg_*.gs2` extraídos del `.exe` y lógica/animaciones de `frame_19.txt` (SAVE THEM, grilla `5×5` con barreras, caminata 2 frames/dir, Mangle, `gf`, Puppet guía, Purple Guy), `frame_23.txt` (TAKE CAKE, tiempos `10s/20s`, auto + desaceleración `add_to_timer`, muerte de `kid 2` en 8 frames → Puppet jumpscare), `frame_24.txt` (GIVE GIFTS → 5.º niño → Golden Freddy jumpscare) y `frame_25.txt` (FOXY GO! GO! GO! → 3 ciclos → desaceleración en ciclo 2 → Foxy jumpscare).
-- **DEV MENU (`L3 + R3`):** 38 opciones para probar finales, animación 6 AM, animaciones en oficina/ventilación/pasillo, los 4 minijuegos y los 10 screamers.
+- **Inicio (`STATE_WARNING` + `STATE_CUTSCENE`) y Menú:**
+  - `STATE_WARNING` muestra `warn.gs2` (`150` frames / `2.5 s` o saltar con `X`/`START`). Si `g_cine_seen == 0` en `fnaf2_save.dat`, entra a `STATE_CUTSCENE` (`frame_13` `"dream"`, `33 s`, máscara `dream_mask.gs2`, panorama `1458×448`, sonidos `45, 46, 48, 49, 51`, texto `err` en `(19, 7)` la primera vez o `it's me` en `(12, 9)` después) antes de iniciar Noche 1 o Menú.
+  - En `STATE_MENU`, crédito `"Ported by Mtech08"` en esquina inferior derecha y opción **Custom Night** oculta/bloqueada hasta completar la Noche 6 (`g_stars_mask & 2`).
+- **DEV MENU (`L3 + R3`):** 39 opciones para probar finales, animación 6 AM, animaciones en oficina/ventilación/pasillo, cinemática `dream`, los 4 minijuegos y los 10 screamers.
 
 ---
 
@@ -85,7 +89,7 @@ El archivo `src/game/fnaf2_core.cpp` implementa la simulación exacta a **60 Hz*
 1. **Rendimiento en PS2 real (I/O desde `mass:` USB 1.1):**
    - Cada cambio de cámara o carga de animación no fijada llama a `ps2_texture_load()` de forma síncrona (`open/read`). En USB 1.1 (~700 KB/s), cargar texturas grandes (`tex_*.gs2` de ~280 KB) puede causar micro-tirones si se expulsa de `TEX_CACHE_RAM_LIMIT` (`15 MB`). Evaluar qué texturas adicionales conviene comprimir/reducir o pre-cachear por escena, o reducir `TEX_CACHE_RAM_LIMIT` si hay presión de RAM con llamadas WAV largas.
 2. **Lookup de texturas `>= 1024` en `ps2_hal.cpp`:**
-   - `TEX_SLOT_MAP_MAX` es `1024`, mientras que los frames de confeti usan IDs `1040..1060` (caen en el loop lineal de `texture_find_slot`). Subir `TEX_SLOT_MAP_MAX` a `1100` o reubicar IDs evitaría la búsqueda lineal.
+   - `TEX_SLOT_MAP_MAX` es `1024`, mientras que los frames de confeti usan IDs `1040..1060` y `WARNING!/dream/err` usan `1070..1078` (caen en el loop lineal de `texture_find_slot`). Subir `TEX_SLOT_MAP_MAX` a `1100` o reubicar IDs evitaría la búsqueda lineal.
 3. **Presión de EE RAM durante llamadas largas (`Phone Guy`):**
    - Verificar que la carga completa del WAV de Noche 1 en `load_wav_mono` (`file_read_all` + `realloc`) no fragmente el heap cuando `g_vram_used` está cerca de `15 MB`. Evaluar streaming por bloques para llamadas largas.
 4. **Limpieza menor en `src/game/game.cpp`:**
