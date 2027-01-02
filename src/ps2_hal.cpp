@@ -1,5 +1,6 @@
 #include "ps2_hal.h"
 #include <ps2_cdfs_driver.h>
+#include <libcdvd.h>
 #include <stdlib.h>
 #include <malloc.h>
 #include <unistd.h>
@@ -39,9 +40,23 @@ void ps2_fs_init(const char *argv0)
 {
     int is_disc = (argv0 && (strncmp(argv0, "cdrom0:", 7) == 0 || strncmp(argv0, "cdfs:", 5) == 0));
     if (is_disc) {
+        sceCdInit(SCECdINIT);
+        sceCdDiskReady(0);
         init_cdfs_driver();
+        static const char *disc_prefixes[] = { "cdfs:/", "cdfs:" };
+        for (int i = 0; i < 2; i++) {
+            char resolved[256];
+            snprintf(g_fs_prefix, sizeof(g_fs_prefix), "%s", disc_prefixes[i]);
+            const char *rtest = ps2_resolve_path("host:assets_ps2/gfx/tex_319.gs2", resolved, sizeof(resolved));
+            int fd = open(rtest, O_RDONLY);
+            if (fd >= 0) {
+                close(fd);
+                printf("FS prefix desde argv[0] (ISO): %s\n", g_fs_prefix);
+                return;
+            }
+        }
         snprintf(g_fs_prefix, sizeof(g_fs_prefix), "cdfs:/");
-        printf("FS prefix desde argv[0] (ISO): %s\n", g_fs_prefix);
+        printf("FS prefix fallback (ISO): %s\n", g_fs_prefix);
         return;
     }
     /* Si se lanzó desde USB/MC/HDD (mass:/ruta/fnaf2.elf), usar esa misma carpeta */
@@ -57,18 +72,25 @@ void ps2_fs_init(const char *argv0)
             return;
         }
     }
-    /* Probar rutas candidatas (PCSX2 host:, USB carpeta, USB raíz, ISO cdfs:/) */
+    /* Probar rutas candidatas (PCSX2 host:, USB carpeta, USB raíz, ISO cdfs:) */
     static const char *prefixes[] = {
         "host:",
         "mass:/FNAF2 PS2 FILES/",
         "mass:FNAF2 PS2 FILES/",
         "mass:/",
         "mass:",
-        "cdfs:/"
+        "cdfs:/",
+        "cdfs:"
     };
+    int cdfs_ready = 0;
     for (int i = 0; i < (int)(sizeof(prefixes) / sizeof(prefixes[0])); i++) {
         char resolved[256];
-        if (strcmp(prefixes[i], "cdfs:/") == 0) init_cdfs_driver();
+        if (!cdfs_ready && strncmp(prefixes[i], "cdfs:", 5) == 0) {
+            sceCdInit(SCECdINIT);
+            sceCdDiskReady(0);
+            init_cdfs_driver();
+            cdfs_ready = 1;
+        }
         snprintf(g_fs_prefix, sizeof(g_fs_prefix), "%s", prefixes[i]);
         const char *rtest = ps2_resolve_path("host:assets_ps2/gfx/tex_319.gs2", resolved, sizeof(resolved));
         int fd = open(rtest, O_RDONLY);

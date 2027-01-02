@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <sifrpc.h>
 #include <loadfile.h>
+#include <sbv_patches.h>
 
 static volatile int g_running = 1;
 
@@ -953,6 +954,8 @@ static void night_input_update(void)
 int main(int argc, char **argv)
 {
     SifInitRpc(0);
+    sbv_patch_enable_lmb();
+    sbv_patch_disable_prefix_check();
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
     SifLoadModule("rom0:PADMAN", 0, NULL);
     SifLoadModule("rom0:LIBSD", 0, NULL);
