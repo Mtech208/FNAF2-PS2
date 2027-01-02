@@ -1612,7 +1612,11 @@ void game_render(void)
         int period = urgent ? 6 : 14;
         if ((g_anim_frame_tick / period) % 2 == 0) {
 #ifdef F2_TEX_MUSIC_WARNING
-            draw_tex(urgent ? F2_TEX_MUSIC_WARNING_URGENT : F2_TEX_MUSIC_WARNING, 560, 340, 64, 64, 255, 255, 255, 255);
+            float wx = g_game.office.cam_open ? 542.0f : 574.0f;
+            float wy = g_game.office.cam_open ? 342.0f : 366.0f;
+            float ww = g_game.office.cam_open ? 38.0f  : 44.0f;
+            float wh = g_game.office.cam_open ? 33.0f  : 38.0f;
+            draw_tex(urgent ? F2_TEX_MUSIC_WARNING_URGENT : F2_TEX_MUSIC_WARNING, wx, wy, ww, wh, 255, 255, 255, 255);
 #else
             /* sprite real pendiente de extraer (objetos 'danger 1' / 'danger 2'): triangulo de aviso provisional */
             unsigned char r = urgent ? 235 : 255, g = urgent ? 40 : 200;
