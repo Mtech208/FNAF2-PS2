@@ -7,6 +7,7 @@
 #include <sifrpc.h>
 #include <loadfile.h>
 #include <sbv_patches.h>
+#include <ps2_memcard_driver.h>
 
 static volatile int g_running = 1;
 
@@ -959,6 +960,7 @@ int main(int argc, char **argv)
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
     SifLoadModule("rom0:PADMAN", 0, NULL);
     SifLoadModule("rom0:LIBSD", 0, NULL);
+    init_memcard_driver(false);
 
     console_init();
     ps2_fs_init(argc > 0 ? argv[0] : NULL);

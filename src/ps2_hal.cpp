@@ -904,8 +904,9 @@ int audio_init(void)
     if (g_audio_initialized) return 0;
     char irx_path[256];
     const char *irx = ps2_resolve_path("host:audsrv.irx", irx_path, sizeof(irx_path));
-    if (SifLoadModule(irx, 0, NULL) < 0 &&
-        SifLoadModule("cdrom0:\\AUDSRV.IRX;1", 0, NULL) < 0 &&
+    int is_cdfs = (strncmp(irx, "cdfs:", 5) == 0);
+    if ((is_cdfs ? SifLoadModule("cdrom0:\\AUDSRV.IRX;1", 0, NULL) : SifLoadModule(irx, 0, NULL)) < 0 &&
+        (is_cdfs ? SifLoadModule(irx, 0, NULL) : SifLoadModule("cdrom0:\\AUDSRV.IRX;1", 0, NULL)) < 0 &&
         SifLoadModule("host:audsrv.irx", 0, NULL) < 0 &&
         SifLoadModule("mass:/FNAF2 PS2 FILES/audsrv.irx", 0, NULL) < 0 &&
         SifLoadModule("mass:audsrv.irx", 0, NULL) < 0) {
@@ -1063,13 +1064,17 @@ void audio_ch_play(int ch, int snd, int loop, int volume)
         char resolved[256];
         snprintf(path, sizeof(path), "host:assets_ps2/snd/snd_%d.wav", snd);
         const char *rpath = ps2_resolve_path(path, resolved, sizeof(resolved));
-        int fd = open(rpath, O_RDONLY);
-        if (fd >= 0) {
-            off_t sz = lseek(fd, 0, SEEK_END);
-            close(fd);
-            have_snd[snd] = (sz >= 44) ? 1 : -1;
-        } else {
+        if (strncmp(rpath, "cdfs:", 5) == 0 && snd_map_lookup(snd) >= 804 && snd_map_lookup(snd) <= 869) {
             have_snd[snd] = -1;
+        } else {
+            int fd = open(rpath, O_RDONLY);
+            if (fd >= 0) {
+                off_t sz = lseek(fd, 0, SEEK_END);
+                close(fd);
+                have_snd[snd] = (sz >= 44) ? 1 : -1;
+            } else {
+                have_snd[snd] = -1;
+            }
         }
     }
     if (have_snd[snd] > 0) {

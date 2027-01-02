@@ -20,10 +20,12 @@ int g_cine_seen = 0;
 void game_load_progress(void)
 {
     char path[256];
+    const char *resolved = ps2_resolve_path("host:fnaf2_save.dat", path, sizeof(path));
+    int is_disc = (strncmp(resolved, "cdrom0:", 7) == 0 || strncmp(resolved, "cdfs:", 5) == 0);
     const char *cands[3] = {
-        ps2_resolve_path("host:fnaf2_save.dat", path, sizeof(path)),
+        is_disc ? "mc0:fnaf2_save.dat" : resolved,
         "mc0:fnaf2_save.dat",
-        "fnaf2_save.dat"
+        is_disc ? "mc1:fnaf2_save.dat" : "fnaf2_save.dat"
     };
     FILE *f = NULL;
     for (int i = 0; i < 3 && !f; i++) f = fopen(cands[i], "rb");
