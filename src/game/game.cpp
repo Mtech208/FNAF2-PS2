@@ -54,10 +54,11 @@ static void write_save_file(void)
 {
     char path[256];
     const char *resolved = ps2_resolve_path("host:fnaf2_save.dat", path, sizeof(path));
+    int is_disc = (strncmp(resolved, "cdrom0:", 7) == 0 || strncmp(resolved, "cdfs:", 5) == 0);
     const char *cands[3] = {
-        (strncmp(resolved, "cdrom0:", 7) == 0 || strncmp(resolved, "cdfs:", 5) == 0) ? "mc0:fnaf2_save.dat" : resolved,
+        is_disc ? "mc0:fnaf2_save.dat" : resolved,
         "mc0:fnaf2_save.dat",
-        "fnaf2_save.dat"
+        is_disc ? "mc1:fnaf2_save.dat" : "fnaf2_save.dat"
     };
     for (int i = 0; i < 3; i++) {
         FILE *f = fopen(cands[i], "wb");
@@ -1771,6 +1772,7 @@ void game_preload_essential_textures(void)
         19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
         119, 120, 132, 141, 142, 144, 145, 191,
         251, 273, 470, 484, 500, 680,
+        516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536,
         F2_TEX_MUSIC_WARNING, F2_TEX_MUSIC_WARNING_URGENT,
     };
     for (int i = 0; i < (int)(sizeof(ids) / sizeof(ids[0])); i++) {

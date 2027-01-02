@@ -531,14 +531,16 @@ void ps2_texture_free(int tex_id)
 void ps2_texture_flush_unused(int current_frame)
 {
     int i;
-    int target_reduce = (g_vram_used + g_vram_clut_used) - (VRAM_TOTAL_BYTES - VRAM_RESERVED_CLUT);
+    /* Con Delayed=1 las texturas viven en RAM EE (32 MB) y gsKit_TexManager gestiona
+     * los 4 MB de VRAM bajo demanda. Presupuesto de caché en EE RAM = 14 MB y respetar pinned. */
+    const int EE_TEX_CACHE_MAX = 14 * 1024 * 1024;
+    int target_reduce = (g_vram_used + g_vram_clut_used) - EE_TEX_CACHE_MAX;
     if (target_reduce <= 0) return;
 
-    /* Ordenar por frame_used (más antiguos primero) y liberar */
-    /* Primera pasada: liberar las no usadas en >60 frames (~1s) */
+    /* Primera pasada: liberar las no usadas en >60 frames (~1s) que no estén fijadas */
     for (i = 0; i < g_texture_count; i++) {
         ps2_texture_t *t = &g_textures[i];
-        if (t->loaded && (current_frame - t->frame_used) > 60) {
+        if (t->loaded && !t->pinned && (current_frame - t->frame_used) > 60) {
             g_vram_used -= t->vram_used;
             g_vram_clut_used -= t->vram_clut_used;
             free_texture_mem(t);
@@ -547,13 +549,12 @@ void ps2_texture_flush_unused(int current_frame)
         }
     }
 
-    /* Segunda pasada: liberar las menos usadas aunque sean recientes */
-    /* Buscar la más antigua entre las cargadas */
+    /* Segunda pasada: liberar la más antigua no fijada */
     int oldest = -1;
     int oldest_frame = 0x7FFFFFFF;
     for (i = 0; i < g_texture_count; i++) {
         ps2_texture_t *t = &g_textures[i];
-        if (t->loaded && t->frame_used < oldest_frame) {
+        if (t->loaded && !t->pinned && t->frame_used < oldest_frame) {
             oldest_frame = t->frame_used;
             oldest = i;
         }
